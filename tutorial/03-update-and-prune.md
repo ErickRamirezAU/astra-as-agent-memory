@@ -116,9 +116,17 @@ The city was replaced, not duplicated, and the hiking fact was saved as a new to
 
 ## Rank by recency and importance
 
-Over time, a user collects a lot of memories, and pure similarity isn't always the best order. A fact from yesterday is usually more relevant than a similar one from a year ago. Replace `recall_memories` with this version:
+Over time, a user collects a lot of memories, and pure similarity isn't always the best order. A fact from yesterday is usually more relevant than a similar one from a year ago. Add a scoring function, and replace `recall_memories` with this version:
 
 ```python
+# Step 7: Re-rank. Meaning matters most, but recent and important memories get a boost.
+def score_memory(memory):
+    updated = memory["updated_at"].to_datetime(tz=dt.timezone.utc)
+    age_days = (now_utc() - updated).total_seconds() / 86400
+    recency = math.exp(-age_days / 30)
+    importance = memory.get("importance", 3) / 5
+    return 0.7 * memory["$similarity"] + 0.2 * recency + 0.1 * importance
+
 # Steps 4 and 7: Find the memories that best match the message.
 def recall_memories(collection, user_id, message):
     results = collection.find(
@@ -128,28 +136,19 @@ def recall_memories(collection, user_id, message):
         projection={"text": 1, "importance": 1, "updated_at": 1},
         include_similarity=True,
     )
-
-    # Re-rank: meaning matters most, but recent and important memories get a boost.
-    def score(memory):
-        updated = memory["updated_at"].to_datetime(tz=dt.timezone.utc)
-        age_days = (now_utc() - updated).total_seconds() / 86400
-        recency = math.exp(-age_days / 30)
-        importance = memory.get("importance", 3) / 5
-        return 0.7 * memory["$similarity"] + 0.2 * recency + 0.1 * importance
-
-    ranked = sorted(results, key=score, reverse=True)
+    ranked = sorted(results, key=score_memory, reverse=True)
     return [memory["text"] for memory in ranked[:MEMORIES_PER_TURN]]
 ```
 
-The function fetches 10 results instead of 5, then re-ranks them:
+`recall_memories` now fetches 10 results instead of 5, then re-ranks them with `score_memory`:
 
 - 70% of the score is similarity, so meaning still matters most.
 - 20% is recency, which decays exponentially with a 30-day time constant.
 - 10% is importance, from the 1 to 5 value the LLM assigned at extraction.
 
-It returns the top 5. The memory console in the app shows these scores in its retrieval trace, which is a handy way to tune the weights.
+It returns the top 5. Scoring lives in its own function so the app's backend can reuse it: the memory console shows these scores in its retrieval trace, which is a handy way to tune the weights.
 
-Note that the Data API returns dates as `DataAPITimestamp` objects, so the function converts them with `to_datetime(tz=dt.timezone.utc)` before it does any date arithmetic.
+Note that the Data API returns dates as `DataAPITimestamp` objects, so `score_memory` converts them with `to_datetime(tz=dt.timezone.utc)` before it does any date arithmetic.
 
 ## Delete old memories of low importance
 

@@ -17,14 +17,14 @@ Keeping `agent_memory.py` identical means the tutorial stays the source of truth
 
 When you send a message on `/chat`, the front end calls `POST /api/chat` with the user ID and the message. The `chat` handler in `server.py` then runs the same read, reply and write steps as the tutorial's chat loop:
 
-1. **Read.** `recall_with_scores` runs the vector search and re-ranking from `am.recall_memories`, but it keeps the similarity and combined score for each memory so the trace can show them.
+1. **Read.** `recall_with_scores` runs the same vector search as `am.recall_memories` and ranks the results with `am.score_memory`, but it keeps the similarity and combined score for each memory so the trace can show them.
 2. **Reply.** `am.build_instructions` puts the recalled memories in the system prompt, and the handler sends it to Groq with the session history.
 3. **Write.** `am.extract_memories` pulls facts out of the message, and `am.save_memory` saves or replaces each one.
 4. **Trace.** The handler records what it recalled, extracted and saved, plus the exact system prompt, and returns the trace with the reply.
 
 The chat page shows the reply and a one-line summary from the trace, such as "0 memories saved or updated · 2 recalled".
 
-Note that `recall_with_scores` repeats the ranking formula from `am.recall_memories` instead of calling it, because the tutorial function returns text only. If you change the weights in one, change them in the other too.
+Because both use `am.score_memory`, the ranking weights live in one place. Change them in `agent_memory.py`, and the tutorial chatbot and the app both pick up the change.
 
 ## Sessions and short-term memory
 

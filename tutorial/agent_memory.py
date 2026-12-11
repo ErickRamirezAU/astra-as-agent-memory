@@ -168,6 +168,14 @@ def save_memory(collection, llm, user_id, memory):
 
 
 # tag::recall[]
+# Step 7: Re-rank. Meaning matters most, but recent and important memories get a boost.
+def score_memory(memory):
+    updated = memory["updated_at"].to_datetime(tz=dt.timezone.utc)
+    age_days = (now_utc() - updated).total_seconds() / 86400
+    recency = math.exp(-age_days / 30)
+    importance = memory.get("importance", 3) / 5
+    return 0.7 * memory["$similarity"] + 0.2 * recency + 0.1 * importance
+
 # Steps 4 and 7: Find the memories that best match the message.
 def recall_memories(collection, user_id, message):
     results = collection.find(
@@ -177,16 +185,7 @@ def recall_memories(collection, user_id, message):
         projection={"text": 1, "importance": 1, "updated_at": 1},
         include_similarity=True,
     )
-
-    # Re-rank: meaning matters most, but recent and important memories get a boost.
-    def score(memory):
-        updated = memory["updated_at"].to_datetime(tz=dt.timezone.utc)
-        age_days = (now_utc() - updated).total_seconds() / 86400
-        recency = math.exp(-age_days / 30)
-        importance = memory.get("importance", 3) / 5
-        return 0.7 * memory["$similarity"] + 0.2 * recency + 0.1 * importance
-
-    ranked = sorted(results, key=score, reverse=True)
+    ranked = sorted(results, key=score_memory, reverse=True)
     return [memory["text"] for memory in ranked[:MEMORIES_PER_TURN]]
 # end::recall[]
 

@@ -9,7 +9,6 @@ Run it with:
 """
 
 import datetime as dt
-import math
 import os
 
 from dotenv import load_dotenv
@@ -66,7 +65,7 @@ def serialize(doc):
 
 
 def recall_with_scores(user_id, message):
-    """The same search and ranking as am.recall_memories, but keeps the scores."""
+    """The same search as am.recall_memories, ranked with am.score_memory, but keeps the scores."""
     results = collection.find(
         {"user_id": user_id},
         sort={"$vectorize": message},
@@ -74,16 +73,10 @@ def recall_with_scores(user_id, message):
         projection={"text": 1, "importance": 1, "updated_at": 1},
         include_similarity=True,
     )
-    scored = []
-    for memory in results:
-        updated = memory["updated_at"].to_datetime(tz=dt.timezone.utc)
-        age_days = (am.now_utc() - updated).total_seconds() / 86400
-        recency = math.exp(-age_days / 30)
-        importance = memory.get("importance", 3) / 5
-        score = 0.7 * memory["$similarity"] + 0.2 * recency + 0.1 * importance
-        scored.append(
-            {"text": memory["text"], "similarity": round(memory["$similarity"], 3), "score": round(score, 3)}
-        )
+    scored = [
+        {"text": m["text"], "similarity": round(m["$similarity"], 3), "score": round(am.score_memory(m), 3)}
+        for m in results
+    ]
     scored.sort(key=lambda m: m["score"], reverse=True)
     return scored[: am.MEMORIES_PER_TURN]
 
