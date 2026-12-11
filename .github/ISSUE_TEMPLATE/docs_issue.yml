@@ -1,0 +1,17 @@
+name: Tutorial text issue
+description: Something in the tutorial is unclear, outdated or wrong
+labels: [documentation]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: The section or step.
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What's wrong or unclear
+    validations:
+      required: true

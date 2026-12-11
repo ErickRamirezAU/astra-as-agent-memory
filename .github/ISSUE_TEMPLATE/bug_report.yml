@@ -1,0 +1,22 @@
+name: Bug report
+description: A script fails or the tutorial gives wrong results
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Which step or script, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Error output
+      description: Paste the error. Remove any tokens or API keys first.
+      render: shell
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Python and astrapy versions, for example Python 3.12, astrapy 2.3.2.
